@@ -1,0 +1,30 @@
+[build-system]
+requires = ["setuptools>=77"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "cilib-python"
+version = "1.0.0"
+description = "Complete Python rewrite of CIlib's compressive-imaging algorithms and experiments"
+readme = "PYTHON_PORT.md"
+requires-python = ">=3.10"
+license = "GPL-3.0-or-later"
+authors = [{name = "CIlib contributors"}]
+dependencies = [
+  "numpy>=1.24",
+  "scipy>=1.10",
+  "PyWavelets>=1.5",
+  "matplotlib>=3.7",
+  "Pillow>=10",
+]
+
+[project.optional-dependencies]
+test = ["pytest>=8"]
+
+[tool.setuptools.packages.find]
+where = ["python"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["python"]
+addopts = "-p no:cacheprovider"

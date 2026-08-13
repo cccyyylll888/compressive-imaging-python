@@ -1,0 +1,12 @@
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.tmp/
+.tmp-*/
+.verify-deps/
+.venv/
+build/
+dist/
+*.egg-info/
+outputs/
+cilib_defaults.json
