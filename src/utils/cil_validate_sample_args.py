@@ -1,9 +1,5 @@
-"""Python compatibility entry for the former ``cil_validate_sample_args.m`` file."""
+"""Compatibility entry for the former ``cil_validate_sample_args.m`` function."""
 
-from pathlib import Path as _Path
-import sys as _sys
-_ROOT = next(parent for parent in _Path(__file__).resolve().parents if (parent / "pyproject.toml").is_file())
-_sys.path.insert(0, str(_ROOT / "python"))
-from cilib import cil_validate_sample_args as cil_validate_sample_args
+from cilib import cil_validate_sample_args
 
 __all__ = ["cil_validate_sample_args"]

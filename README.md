@@ -42,6 +42,8 @@ The original 347 MB dataset is not embedded in this repository.
 Implementation details are in [PYTHON_PORT.md](PYTHON_PORT.md), numerical
 backend substitutions in [PORTING_STATUS.md](PORTING_STATUS.md), and the exact
 201-file mapping in [PYTHON_MIGRATION_MANIFEST.csv](PYTHON_MIGRATION_MANIFEST.csv).
+The MATLAB-to-Python naming and comment conventions are documented in
+[PYTHON_STYLE.md](PYTHON_STYLE.md).
 
 ## Citation and license
 

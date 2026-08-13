@@ -2,10 +2,10 @@
 
 from __future__ import annotations
 
-from pathlib import Path
 import argparse
 import subprocess
 import sys
+from pathlib import Path
 
 
 def install(*, editable: bool = True, test: bool = False) -> None:
@@ -23,7 +23,9 @@ def install(*, editable: bool = True, test: bool = False) -> None:
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--wheel", action="store_true", help="perform a regular rather than editable install")
+    parser.add_argument(
+        "--wheel", action="store_true", help="perform a regular rather than editable install"
+    )
     parser.add_argument("--test", action="store_true", help="also install test dependencies")
     arguments = parser.parse_args()
     install(editable=not arguments.wheel, test=arguments.test)

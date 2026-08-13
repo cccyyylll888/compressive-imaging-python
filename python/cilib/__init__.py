@@ -1,29 +1,5 @@
 """Python port of the reusable CIlib compressive-imaging library."""
 
-from .imaging import (
-    cil_cont_radon_transform_ellipses,
-    cil_discrete_radon,
-    cil_inverse_radon,
-    cil_rgb_complex_image,
-    cil_visualize_DAS_fourier_density,
-)
-from .operators import (
-    cil_op_binary_circulant_2d,
-    cil_op_binary_circulant_wavelet_2d,
-    cil_op_binary_scramble_wavelet_2d,
-    cil_op_cont_radon_2d,
-    cil_op_cont_radon_wavelet_2d,
-    cil_op_dense_wavelet_2d,
-    cil_op_fastwht_2d,
-    cil_op_fastwht_wavelet_2d,
-    cil_op_fourier_2d,
-    cil_op_fourier_curvelet_2d,
-    cil_op_fourier_shearlet_2d,
-    cil_op_fourier_wavelet_2d,
-    cil_op_subs_fastwht_2d,
-    cil_op_fastwht_curvelet_2d,
-    cil_op_fastwht_shearlet_2d,
-)
 from .continuous import (
     ContinuousFourierWaveletData,
     cil_get_cont_fourier_wavelet_data,
@@ -39,9 +15,16 @@ from .frames import (
     fdct_wrapping_vector2cell,
     shearlet_frame,
 )
+from .imaging import (
+    cil_cont_radon_transform_ellipses,
+    cil_discrete_radon,
+    cil_inverse_radon,
+    cil_rgb_complex_image,
+    cil_visualize_DAS_fourier_density,
+)
 from .misc import (
-    GenerateSensitivityMap,
     Generate_radon_matrix,
+    GenerateSensitivityMap,
     LineMask,
     cil_add_text_to_brain,
     cil_argparse,
@@ -52,6 +35,23 @@ from .misc import (
     generate_radon_matrix,
     generate_sensitivity_map,
     line_mask,
+)
+from .operators import (
+    cil_op_binary_circulant_2d,
+    cil_op_binary_circulant_wavelet_2d,
+    cil_op_binary_scramble_wavelet_2d,
+    cil_op_cont_radon_2d,
+    cil_op_cont_radon_wavelet_2d,
+    cil_op_dense_wavelet_2d,
+    cil_op_fastwht_2d,
+    cil_op_fastwht_curvelet_2d,
+    cil_op_fastwht_shearlet_2d,
+    cil_op_fastwht_wavelet_2d,
+    cil_op_fourier_2d,
+    cil_op_fourier_curvelet_2d,
+    cil_op_fourier_shearlet_2d,
+    cil_op_fourier_wavelet_2d,
+    cil_op_subs_fastwht_2d,
 )
 from .reconstruction import (
     cil_sample_bernoulli_wavelet,
@@ -72,8 +72,8 @@ from .reconstruction import (
     cil_sample_wavelet_bd,
 )
 from .sampling import (
-    cil_compute_bin_sizes,
     cil_calculate_sparsities,
+    cil_compute_bin_sizes,
     cil_compute_density_DAS_fourier,
     cil_compute_nbr_samples_in_each_level,
     cil_map_norm,
@@ -86,14 +86,13 @@ from .sampling import (
     cil_sp2_uniform,
     cil_sp_from_shape,
     cil_spf2_2level,
+    cil_spf2_circle_old,
     cil_spf2_DAS,
     cil_spf2_DAS_randy,
     cil_spf2_DIS,
     cil_spf2_DIS_randy,
     cil_spf2_exp,
     cil_spf2_exp_old,
-    cil_spf2_circle_old,
-    cil_spf2_square_old,
     cil_spf2_gcircle,
     cil_spf2_gdiamond,
     cil_spf2_gsquare,
@@ -103,6 +102,10 @@ from .sampling import (
     cil_spf2_power_law_2d_hlines,
     cil_spf2_radial_lines,
     cil_spf2_spiral,
+    cil_spf2_square_old,
+    cil_sph1_rect1,
+    cil_sph1_rect2,
+    cil_sph1_rect3,
     cil_sph2_2level,
     cil_sph2_DAS,
     cil_sph2_DAS_randy,
@@ -115,9 +118,6 @@ from .sampling import (
     cil_sph2_multi,
     cil_sph2_power_law,
     cil_sph2_rect_old,
-    cil_sph1_rect1,
-    cil_sph1_rect2,
-    cil_sph1_rect3,
 )
 from .solvers import (
     cil_bpdn_solver,

@@ -19,7 +19,7 @@ dependencies = [
 ]
 
 [project.optional-dependencies]
-test = ["pytest>=8"]
+test = ["pytest>=8", "ruff>=0.12"]
 
 [tool.setuptools.packages.find]
 where = ["python"]
@@ -28,3 +28,17 @@ where = ["python"]
 testpaths = ["tests"]
 pythonpath = ["python"]
 addopts = "-p no:cacheprovider"
+
+[tool.ruff]
+target-version = "py310"
+line-length = 100
+exclude = [".style-deps", ".verify-deps", "tikz/figure_tex_files"]
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "W"]
+ignore = ["E501"]  # The formatter intentionally leaves long URLs and LaTeX strings intact.
+
+[tool.ruff.lint.per-file-ignores]
+"python/cilib/__init__.py" = ["F401"]  # Public package re-exports.
+"tests/*.py" = ["E731"]  # Compact operators make the numerical tests easier to read.
+"tikz/*.py" = ["E731"]  # Retained compatibility helpers in legacy figure generators.

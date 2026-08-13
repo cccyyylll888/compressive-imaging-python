@@ -2,16 +2,18 @@
 
 from __future__ import annotations
 
+import sys
 from collections.abc import Iterable, Mapping
 from pathlib import Path
-import sys
 
 import numpy as np
 from numpy.typing import ArrayLike, NDArray
 from scipy import sparse
 
 
-def cil_argparse(defaults: Mapping[str, object] | None = None, /, **options: object) -> dict[str, object]:
+def cil_argparse(
+    defaults: Mapping[str, object] | None = None, /, **options: object
+) -> dict[str, object]:
     """Merge CIlib reconstruction options using Python keyword arguments."""
 
     result = dict(defaults or {})
@@ -20,8 +22,16 @@ def cil_argparse(defaults: Mapping[str, object] | None = None, /, **options: obj
         "spgl1_verbosity": "verbosity",
     }
     allowed = {
-        "wave_levels", "use_gpu", "nesta_mu", "nesta_verbose", "iterations",
-        "verbosity", "measurement_noise", "regularization", "lipschitz", "rng",
+        "wave_levels",
+        "use_gpu",
+        "nesta_mu",
+        "nesta_verbose",
+        "iterations",
+        "verbosity",
+        "measurement_noise",
+        "regularization",
+        "lipschitz",
+        "rng",
     }
     for key, value in options.items():
         target = aliases.get(key, key)
@@ -102,11 +112,14 @@ def generate_sensitivity_map(
         xr = xx * np.cos(alpha) - yy * np.sin(alpha)
         yr = xx * np.sin(alpha) + yy * np.cos(alpha)
         numerator = np.exp(1j * alpha) * (
-            -coil_radius + yr[..., None] * cos_theta
+            -coil_radius
+            + yr[..., None] * cos_theta
             - 1j * (coil_distance - xr[..., None]) * cos_theta
         )
         denominator = (
-            (coil_distance - xr[..., None]) ** 2 + yr[..., None] ** 2 + coil_radius**2
+            (coil_distance - xr[..., None]) ** 2
+            + yr[..., None] ** 2
+            + coil_radius**2
             - 2 * coil_radius * yr[..., None] * cos_theta
         ) ** 1.5
         output[..., index] = dtheta * np.sum(numerator / denominator, axis=-1)
@@ -139,18 +152,29 @@ def line_mask(lines: int, n: int) -> tuple[NDArray, NDArray, NDArray, NDArray]:
     half[centre, centre:] = False
     full = np.fft.ifftshift(centred)
     half = np.fft.ifftshift(half)
-    return full, half, np.flatnonzero(full.reshape(-1, order="F")), np.flatnonzero(half.reshape(-1, order="F"))
+    return (
+        full,
+        half,
+        np.flatnonzero(full.reshape(-1, order="F")),
+        np.flatnonzero(half.reshape(-1, order="F")),
+    )
 
 
 LineMask = line_mask
 
 
-def generate_radon_matrix(n: int, angles: int | ArrayLike = 50, *, circle: bool = False) -> sparse.csr_matrix:
+def generate_radon_matrix(
+    n: int, angles: int | ArrayLike = 50, *, circle: bool = False
+) -> sparse.csr_matrix:
     """Build the algebraic discretisation used by the book's Radon examples."""
 
     from .imaging import cil_discrete_radon
 
-    theta = np.linspace(0, 180, int(angles), endpoint=False) if np.isscalar(angles) else np.asarray(angles)
+    theta = (
+        np.linspace(0, 180, int(angles), endpoint=False)
+        if np.isscalar(angles)
+        else np.asarray(angles)
+    )
     probe = cil_discrete_radon(np.zeros((n, n)), theta, circle=circle)
     rows: list[NDArray] = []
     cols: list[NDArray] = []
@@ -176,7 +200,11 @@ Generate_radon_matrix = generate_radon_matrix
 def _as_gray_uint8(image: ArrayLike | str | Path) -> NDArray:
     from PIL import Image
 
-    pil = Image.open(image).convert("L") if isinstance(image, (str, Path)) else Image.fromarray(np.asarray(image)).convert("L")
+    pil = (
+        Image.open(image).convert("L")
+        if isinstance(image, (str, Path))
+        else Image.fromarray(np.asarray(image)).convert("L")
+    )
     return np.asarray(pil)
 
 

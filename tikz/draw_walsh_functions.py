@@ -1,152 +1,152 @@
-# Plot the Walsh functions
-# Note that you need to install the fastwht python package to make this script work.
+"""Generate TikZ code for Paley- or sequency-ordered Walsh functions."""
 
-from numpy import *;
-from hadamard import fastwht;
-import os;
-from os.path import join;
+from pathlib import Path
 
-"""
-This file produce a tikz code which will draw the first 16 Walsh functions. 
-"""
+import numpy as np
 
-set_printoptions(linewidth=170, precision=5);
 
-def seqmat(N):
-    """
-    Return the sequency Hadamard matrix as a two dimensional array
-    """
-    nu = int(round(log2(N))); 
-    if (N != 2**nu):
-        print("Error: %d is non-dyadic" % (N));
-        N = 2**nu;
-    U = zeros([N,N]);
-    for i in range(N):
-        ei = zeros(N);
-        ei[i] = 1;
-        ei = N*fastwht(ei);
-        U[:,i] = ei;
-    return U;
+def _validate_order(n: int) -> int:
+    """Return ``log2(n)`` and reject non-dyadic matrix sizes."""
+    if n < 1 or n & (n - 1):
+        raise ValueError("n must be a positive power of two")
+    return n.bit_length() - 1
 
-def palmat(N):
-    """
-    Return the sequency Hadamard matrix as a two dimensional array
-    """
-    nu = int(round(log2(N))); 
-    if (N != 2**nu):
-        print("Error: %d is non-dyadic" % (N));
-        N = 2**nu;
-    U = zeros([N,N]);
-    for i in range(N):
-        ei = zeros(N);
-        ei[i] = 1;
-        ei = N*fastwht(ei,order='dyadic');
-        U[:,i] = ei;
-    return U;
 
-def signChanges(x):
-    """
-    This function does only work for {-1, 1} arrays
-    """
-    
-    N = len(x);
-    signChange = 0;
-    for i in range(N-1):
-        if( x[i] != x[i+1]):
-            signChange += 1;
-    return signChange;
+def _hadamard(n: int) -> np.ndarray:
+    """Construct the natural-order Sylvester Hadamard matrix."""
+    _validate_order(n)
+    matrix = np.ones((1, 1), dtype=float)
+    while matrix.shape[0] < n:
+        matrix = np.block([[matrix, matrix], [matrix, -matrix]])
+    return matrix
 
-def createTikzString(x, had_height, width, y, numb, paley):
-    N = len(x);
-    had_width = width/float(N);
-    walFreq = signChanges(x);
-    cur_width = 0;
-    drawline = r"\draw[very thick]  (%g, %g) -- (%g, %g)"  % (cur_width, y, cur_width + had_width, y);
-    cur_width += had_width;
-    for i in range(1, N):
-        cur_width += had_width;
-        if x[i-1] == x[i]: 
-            tmp_line = " -- (%g, %g) " % (cur_width, (-0.5*(1 - x[i])*had_height + y));
-        else:
-            tmp_line = " -- (%g, %g) -- (%g, %g)" % (cur_width-had_height, -0.5*(1 - x[i])*had_height + y, cur_width, -0.5*(1 - x[i])*had_height + y);
-            
-        drawline += tmp_line;
-    if (paley):
-        drawline += r""";
-        \draw (-0.4, %g) node {$v_{%d}^{P}$};
-        \draw (%g, %g) node[right]  {$v_{%d}^{S}$};
-        """ % (y - 0.2*had_height, numb, width, y - 0.2*had_height, walFreq);
+
+def _bit_reverse(values: np.ndarray, bits: int) -> np.ndarray:
+    """Reverse the lowest ``bits`` binary digits of each integer."""
+    result = np.zeros_like(values)
+    for bit in range(bits):
+        result |= ((values >> bit) & 1) << (bits - bit - 1)
+    return result
+
+
+def palmat(n: int) -> np.ndarray:
+    """Return the ``n x n`` Walsh matrix in Paley (dyadic) order."""
+    indices = np.arange(n, dtype=int)
+    gray_code = indices ^ (indices >> 1)
+    return _hadamard(n)[gray_code]
+
+
+def seqmat(n: int) -> np.ndarray:
+    """Return the ``n x n`` Walsh matrix in sequency order."""
+    bits = _validate_order(n)
+    indices = np.arange(n, dtype=int)
+    gray_code = indices ^ (indices >> 1)
+    return _hadamard(n)[_bit_reverse(gray_code, bits)]
+
+
+def sign_changes(x: np.ndarray) -> int:
+    """Count adjacent sign changes in a vector whose entries are +/-1."""
+    values = np.asarray(x)
+    if values.ndim != 1 or not np.all(np.isin(values, (-1, 1))):
+        raise ValueError("x must be a one-dimensional +/-1 vector")
+    return int(np.count_nonzero(values[:-1] != values[1:]))
+
+
+def signChanges(x: np.ndarray) -> int:
+    """Compatibility alias for the original MATLAB-style function name."""
+    return sign_changes(x)
+
+
+def _paley_index(x: np.ndarray) -> int:
+    """Find the Paley-order index of a Walsh vector."""
+    matches = np.all(palmat(len(x)) == x, axis=1)
+    return int(np.flatnonzero(matches)[0])
+
+
+def create_tikz_string(
+    x: np.ndarray,
+    had_height: float,
+    total_width: float,
+    y: float,
+    number: int,
+    paley: bool,
+) -> str:
+    """Convert one Walsh vector to a TikZ step plot with basis labels."""
+    values = np.asarray(x)
+    segment_width = total_width / len(values)
+
+    def level(value: float) -> float:
+        """Map a Walsh value to its vertical TikZ coordinate."""
+        return y - 0.5 * (1 - value) * had_height
+
+    points = [f"({0:g}, {level(values[0]):g})"]
+    for i, value in enumerate(values, start=1):
+        xpos = i * segment_width
+        points.append(f"({xpos:g}, {level(value):g})")
+        if i < len(values) and values[i] != value:
+            points.append(f"({xpos:g}, {level(values[i]):g})")
+
+    line = r"\draw[very thick] " + " -- ".join(points) + ";"
+    if paley:
+        left_label = rf"v_{{{number}}}^{{P}}"
+        right_label = rf"v_{{{sign_changes(values)}}}^{{S}}"
     else:
-        drawline += r""";
-        \draw (-0.3, %g) node {$v_{%d}^{S}$};
-        \draw (%g, %g) node[right]  {$v_{%d}^{P}$};
-        """ % (y, numb, width, y, 5);
-    return drawline;
+        left_label = rf"v_{{{number}}}^{{S}}"
+        right_label = rf"v_{{{_paley_index(values)}}}^{{P}}"
 
-def createTikzStringV2(x, had_height, total_width, y, numb, paley):
-    N = len(x);
-    had_width = width/float(N);
-    walFreq = signChanges(x);
-    cur_width = 0;
-    drawline = r"\draw[very thick]  (%g, %g) -- (%g, %g)"  % (cur_width, y, cur_width + had_width, y);
-    for i in range(1, N):
-        cur_width += had_width;
-        if x[i-1] != x[i] or i == N-1: 
-            tmp_line = " -- (%g, %g) -- (%g, %g)" % (cur_width, -0.5*(1 - x[i-1])*had_height + y, cur_width, -0.5*(1 - x[i])*had_height + y);
-        else:
-            tmp_line = '';
-        drawline += tmp_line;
-    
-     
-    tmp_line_end = "-- (%g, %g) -- (%g, %g)" % (cur_width, -0.5*(1 - x[N-1])*had_height + y, cur_width+had_width, -0.5*(1 - x[N-1])*had_height + y); 
-    drawline += tmp_line_end;
-     
-    if (paley):
-        drawline += r""";
-        \draw (-0.4, %g) node {$v_{%d}^{P}$};
-        \draw (%g, %g) node[right]  {$v_{%d}^{S}$};
-        """ % (y - 0.2*had_height, numb, width, y - 0.2*had_height, walFreq);
-    else:
-        drawline += r""";
-        \draw (-0.3, %g) node {$v_{%d}^{S}$};
-        \draw (%g, %g) node[right]  {$v_{%d}^{P}$};
-        """ % (y, numb, width, y, 5);
-    return drawline;
+    labels = (
+        rf"\draw (-0.4, {y:g}) node {{$ {left_label} $}};"
+        "\n"
+        rf"\draw ({total_width:g}, {y:g}) node[right] {{$ {right_label} $}};"
+    )
+    return f"{line}\n{labels}\n"
 
+
+def createTikzString(
+    x: np.ndarray,
+    had_height: float,
+    width: float,
+    y: float,
+    numb: int,
+    paley: bool,
+) -> str:
+    """Compatibility wrapper for the original script entry point."""
+    return create_tikz_string(x, had_height, width, y, numb, paley)
+
+
+def createTikzStringV2(
+    x: np.ndarray,
+    had_height: float,
+    total_width: float,
+    y: float,
+    numb: int,
+    paley: bool,
+) -> str:
+    """Compatibility wrapper for the corrected V2 entry point."""
+    return create_tikz_string(x, had_height, total_width, y, numb, paley)
+
+
+def main() -> None:
+    """Write the 16 Paley-ordered Walsh functions to ``paley.tex``."""
+    # MATLAB notation from the book: N = 2^nu.
+    nu = 4
+    n = 2**nu
+    height = 12.0
+    width = 14.0
+    vertical_space_percent = 60.0
+
+    had_height = height * (100 - vertical_space_percent) / (100 * n)
+    vertical_space = height * vertical_space_percent / (100 * (n - 1))
+    matrix = palmat(n)
+
+    output = Path(__file__).with_name("figure_tex_files") / "paley.tex"
+    output.parent.mkdir(parents=True, exist_ok=True)
+    with output.open("w", encoding="utf-8") as outfile:
+        y = height
+        for row, values in enumerate(matrix):
+            outfile.write(create_tikz_string(values, had_height, width, y, row, paley=True))
+            y -= had_height + vertical_space
 
 
 if __name__ == "__main__":
-    
-    dest = 'figure_tex_files';
-    paley = True;
-    
-    nu = 4;
-    vm = 2;
-    nres = nu;
-    N = 2**nu;
-    height = 12;
-    width = 14;
-    vspace_percent = 60; #  
-    had_height = (height*(100-vspace_percent)/100.0)/float(N);
-    vspace = (height*vspace_percent/100.0)/float(N-1);
-
-    filename = "paley.tex"; 
-
-    os.system("rm -f %s" % filename);
-    with open(join(dest,filename), 'w') as outfile:
-
-        if (paley):
-            had = palmat(N);
-        else:
-            had = seqmat(N);
-        y = height;
-        for i in range(N):
-            drawline = createTikzStringV2(had[i, :], had_height, width, y, i, paley);
-            y -= had_height + vspace;
-            outfile.write(drawline);
-
-
-
-
-
-
+    main()

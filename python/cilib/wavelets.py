@@ -14,7 +14,9 @@ def _pywt():
     try:
         import pywt
     except ImportError as error:  # pragma: no cover - depends on optional install
-        raise ImportError("wavelet functionality requires `pip install cilib-python[wavelets]`") from error
+        raise ImportError(
+            "wavelet functionality requires `pip install cilib-python[wavelets]`"
+        ) from error
     return pywt
 
 
@@ -36,13 +38,14 @@ def wavelet_decompose2(image: ArrayLike, nres: int, wave_name: str = "db4") -> N
     flat = [np.asarray(coefficients[0]).reshape(-1, order="F")]
     for horizontal, vertical, diagonal in coefficients[1:]:
         flat.extend(
-            np.asarray(detail).reshape(-1, order="F")
-            for detail in (horizontal, vertical, diagonal)
+            np.asarray(detail).reshape(-1, order="F") for detail in (horizontal, vertical, diagonal)
         )
     return np.concatenate(flat)
 
 
-def wavelet_reconstruct2(coefficients: ArrayLike, n: int, nres: int, wave_name: str = "db4") -> NDArray:
+def wavelet_reconstruct2(
+    coefficients: ArrayLike, n: int, nres: int, wave_name: str = "db4"
+) -> NDArray:
     """Invert :func:`wavelet_decompose2`."""
 
     _validate(n, nres)
@@ -56,7 +59,10 @@ def wavelet_reconstruct2(coefficients: ArrayLike, n: int, nres: int, wave_name: 
     side = coarse_side
     for _ in range(nres):
         size = side * side
-        level = tuple(values[offset + k * size : offset + (k + 1) * size].reshape((side, side), order="F") for k in range(3))
+        level = tuple(
+            values[offset + k * size : offset + (k + 1) * size].reshape((side, side), order="F")
+            for k in range(3)
+        )
         details.append(level)
         offset += 3 * size
         side *= 2
@@ -64,7 +70,9 @@ def wavelet_reconstruct2(coefficients: ArrayLike, n: int, nres: int, wave_name: 
     return np.asarray(reconstructed)[:n, :n]
 
 
-def cil_op_wavelet_2d(x: ArrayLike, mode: int | str, n: int, nres: int, wave_name: str = "db4") -> NDArray:
+def cil_op_wavelet_2d(
+    x: ArrayLike, mode: int | str, n: int, nres: int, wave_name: str = "db4"
+) -> NDArray:
     """Apply the periodic 2-D DWT (forward) or its inverse."""
 
     values = np.asarray(x)
@@ -91,7 +99,11 @@ def cil_compute_best_s_term_approx(
     coefficients = wavelet_decompose2(values, nres, f"db{vm}")
     if not 0 <= sparsity <= len(coefficients):
         raise ValueError("sparsity must lie between 0 and n**2")
-    selected = np.argpartition(np.abs(coefficients), -sparsity)[-sparsity:] if sparsity else np.empty(0, dtype=int)
+    selected = (
+        np.argpartition(np.abs(coefficients), -sparsity)[-sparsity:]
+        if sparsity
+        else np.empty(0, dtype=int)
+    )
     sparse = np.zeros_like(coefficients)
     sparse[selected] = coefficients[selected]
     coarse_side = n // (2**nres)
@@ -115,7 +127,11 @@ def cil_compute_sparsity_of_image(
     if values.ndim != 2 or values.shape[0] != values.shape[1]:
         raise ValueError("image must be square and grayscale")
     minimum, maximum = np.min(values), np.max(values)
-    scaled = np.zeros_like(values, dtype=float) if maximum == minimum else (values - minimum) / (maximum - minimum)
+    scaled = (
+        np.zeros_like(values, dtype=float)
+        if maximum == minimum
+        else (values - minimum) / (maximum - minimum)
+    )
     n = values.shape[0]
     if nres is None:
         nres = int(np.log2(n))

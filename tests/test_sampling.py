@@ -1,5 +1,4 @@
 import numpy as np
-
 from cilib import (
     cil_compute_bin_sizes,
     cil_compute_density_DAS_fourier,

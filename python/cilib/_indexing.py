@@ -32,7 +32,9 @@ def linear_indices(rows: ArrayLike, cols: ArrayLike, shape: tuple[int, int]) -> 
     return np.ravel_multi_index((rows, cols), shape, order="F")
 
 
-def unravel_indices(indices: ArrayLike, shape: tuple[int, int]) -> tuple[NDArray[np.intp], NDArray[np.intp]]:
+def unravel_indices(
+    indices: ArrayLike, shape: tuple[int, int]
+) -> tuple[NDArray[np.intp], NDArray[np.intp]]:
     """Convert zero-based MATLAB-order indices to row/column coordinates."""
 
     idx = as_index_array(indices, int(np.prod(shape)))

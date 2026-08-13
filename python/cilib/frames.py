@@ -86,13 +86,19 @@ class DirectionalFrame:
 
     @property
     def coefficient_shape(self) -> tuple[int, int, int]:
+        """Shape ``(bands, N, N)`` of the frame coefficient tensor."""
+
         return tuple(self.filters.shape)  # type: ignore[return-value]
 
     @property
     def coefficient_size(self) -> int:
+        """Number of entries in the flattened coefficient vector."""
+
         return int(np.prod(self.filters.shape))
 
     def analysis(self, image: ArrayLike) -> NDArray:
+        """Apply the frame analysis map to an ``N x N`` image."""
+
         values = np.asarray(image)
         if values.shape != (self.n, self.n):
             raise ValueError(f"expected image shape {(self.n, self.n)}, got {values.shape}")
@@ -100,6 +106,8 @@ class DirectionalFrame:
         return np.fft.ifft2(self.filters * spectrum[None, :, :], axes=(-2, -1), norm="ortho")
 
     def synthesis(self, coefficients: ArrayLike) -> NDArray:
+        """Apply the Parseval synthesis map to a coefficient tensor."""
+
         values = np.asarray(coefficients)
         if values.size != self.coefficient_size:
             raise ValueError(f"expected {self.coefficient_size} coefficients")
@@ -108,9 +116,13 @@ class DirectionalFrame:
         return np.fft.ifft2(np.sum(self.filters * spectra, axis=0), norm="ortho")
 
     def vectorise(self, coefficients: ArrayLike) -> NDArray:
+        """Flatten a coefficient tensor for a convex solver."""
+
         return np.asarray(coefficients).reshape(-1)
 
     def unvectorise(self, vector: ArrayLike) -> NDArray:
+        """Restore a solver vector to ``(bands, N, N)`` form."""
+
         values = np.asarray(vector)
         if values.size != self.coefficient_size:
             raise ValueError(f"expected {self.coefficient_size} coefficients")
@@ -137,7 +149,9 @@ def shearlet_frame(n: int, scales: int | None = None, shears: int = 2) -> Direct
     return DirectionalFrame(n, _shearlet_filters(n, scales, shears), "shearlet")
 
 
-def cil_find_curvelet_size(n: int, scales: int | None = None, directions: int = 8) -> tuple[int, tuple[int, int, int]]:
+def cil_find_curvelet_size(
+    n: int, scales: int | None = None, directions: int = 8
+) -> tuple[int, tuple[int, int, int]]:
     """Return flattened size and bookkeeping shape for the native frame."""
 
     frame = curvelet_frame(n, scales, directions)

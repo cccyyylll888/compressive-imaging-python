@@ -1,6 +1,5 @@
 import numpy as np
 import pytest
-
 from cilib import (
     cil_bisection,
     cil_clip_values,

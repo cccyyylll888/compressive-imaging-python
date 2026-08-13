@@ -16,11 +16,19 @@ def cil_discrete_radon(image: ArrayLike, theta: ArrayLike, *, circle: bool = Fal
         raise ValueError("image must be two-dimensional")
     if not circle:
         diagonal = int(np.ceil(np.sqrt(2) * max(values.shape)))
-        padding = [(max(0, diagonal - side) // 2, max(0, diagonal - side + 1) // 2) for side in values.shape]
+        padding = [
+            (max(0, diagonal - side) // 2, max(0, diagonal - side + 1) // 2)
+            for side in values.shape
+        ]
         values = np.pad(values, padding)
     angles = np.asarray(theta, dtype=float).reshape(-1)
     return np.stack(
-        [rotate(values, angle, reshape=False, order=1, mode="constant", prefilter=False).sum(axis=0) for angle in angles],
+        [
+            rotate(values, angle, reshape=False, order=1, mode="constant", prefilter=False).sum(
+                axis=0
+            )
+            for angle in angles
+        ],
         axis=1,
     )
 
@@ -41,7 +49,9 @@ def cil_inverse_radon(sinogram: ArrayLike, theta: ArrayLike, output_size: int) -
     reconstruction = np.zeros((detector_count, detector_count), dtype=float)
     for column, angle in zip(filtered.T, angles, strict=True):
         sheet = np.tile(column, (detector_count, 1))
-        reconstruction += rotate(sheet, -angle, reshape=False, order=1, mode="constant", prefilter=False)
+        reconstruction += rotate(
+            sheet, -angle, reshape=False, order=1, mode="constant", prefilter=False
+        )
     reconstruction *= np.pi / (2 * max(len(angles), 1))
     start = (detector_count - output_size) // 2
     return reconstruction[start : start + output_size, start : start + output_size]
@@ -63,7 +73,9 @@ def cil_rgb_complex_image(image: ArrayLike) -> NDArray[np.uint8]:
     return np.asarray(np.clip(255 * rgb, 0, 255), dtype=np.uint8)
 
 
-def cil_cont_radon_transform_ellipses(t: ArrayLike, theta: ArrayLike, ellipses: ArrayLike) -> NDArray[np.float64]:
+def cil_cont_radon_transform_ellipses(
+    t: ArrayLike, theta: ArrayLike, ellipses: ArrayLike
+) -> NDArray[np.float64]:
     """Compute the continuous Radon transform of constant-intensity ellipses."""
 
     radial = np.asarray(t, dtype=float).reshape(-1) * np.sqrt(2)
@@ -81,7 +93,9 @@ def cil_cont_radon_transform_ellipses(t: ArrayLike, theta: ArrayLike, ellipses: 
             relative = angle - phi
             boundary = a * a * np.cos(relative) ** 2 + b * b * np.sin(relative) ** 2
             inside = np.maximum(boundary - shifted**2, 0)
-            result[:, column] += (2 * intensity * a * b / boundary) * np.sqrt(inside) * (shifted**2 <= boundary)
+            result[:, column] += (
+                (2 * intensity * a * b / boundary) * np.sqrt(inside) * (shifted**2 <= boundary)
+            )
     return result
 
 

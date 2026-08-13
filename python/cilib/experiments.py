@@ -8,17 +8,16 @@ executable.
 
 from __future__ import annotations
 
-from dataclasses import dataclass
-from pathlib import Path
 import argparse
 import json
+from dataclasses import dataclass
+from pathlib import Path
 
 import numpy as np
 from numpy.typing import NDArray
 
-from .imaging import cil_cont_radon_transform_ellipses, cil_discrete_radon, cil_inverse_radon
-from .misc import generate_sensitivity_map, line_mask
-from .operators import cil_op_fastwht_2d
+from .imaging import cil_discrete_radon, cil_inverse_radon
+from .misc import generate_sensitivity_map
 from .sampling import (
     cil_sp2_uniform,
     cil_spf2_DAS,
@@ -32,7 +31,6 @@ from .sampling import (
     cil_sph2_DIS,
     cil_sph2_gauss,
     cil_sph2_gcircle,
-    cil_sph2_power_law,
 )
 from .utils import cil_gradient_isotropic, cil_scale_to_01
 from .wavelets import wavelet_decompose2, wavelet_reconstruct2
@@ -40,6 +38,8 @@ from .wavelets import wavelet_decompose2, wavelet_reconstruct2
 
 @dataclass(frozen=True)
 class ExperimentResult:
+    """Files and scalar metrics produced by a chapter experiment."""
+
     name: str
     outputs: tuple[Path, ...]
     metrics: dict[str, float | str]
@@ -56,13 +56,20 @@ def _pyplot():
 
 def _phantom(n: int) -> NDArray:
     # Modified Shepp-Logan phantom, evaluated analytically on the target grid.
-    ellipses = np.asarray([
-        [1.0, .69, .92, 0, 0, 0], [-.8, .6624, .874, 0, -.0184, 0],
-        [-.2, .11, .31, .22, 0, -18], [-.2, .16, .41, -.22, 0, 18],
-        [.1, .21, .25, 0, .35, 0], [.1, .046, .046, 0, .1, 0],
-        [.1, .046, .046, 0, -.1, 0], [.1, .046, .023, -.08, -.605, 0],
-        [.1, .023, .023, 0, -.606, 0], [.1, .023, .046, .06, -.605, 0],
-    ])
+    ellipses = np.asarray(
+        [
+            [1.0, 0.69, 0.92, 0, 0, 0],
+            [-0.8, 0.6624, 0.874, 0, -0.0184, 0],
+            [-0.2, 0.11, 0.31, 0.22, 0, -18],
+            [-0.2, 0.16, 0.41, -0.22, 0, 18],
+            [0.1, 0.21, 0.25, 0, 0.35, 0],
+            [0.1, 0.046, 0.046, 0, 0.1, 0],
+            [0.1, 0.046, 0.046, 0, -0.1, 0],
+            [0.1, 0.046, 0.023, -0.08, -0.605, 0],
+            [0.1, 0.023, 0.023, 0, -0.606, 0],
+            [0.1, 0.023, 0.046, 0.06, -0.605, 0],
+        ]
+    )
     coordinate = np.linspace(-1, 1, n)
     x, y = np.meshgrid(coordinate, coordinate)
     image = np.zeros((n, n), dtype=float)
@@ -90,13 +97,12 @@ def _save_figure(fig, output: Path) -> tuple[Path, ...]:
 
 
 def _matrix_experiment(name: str, n: int, output: Path, image: NDArray, rng) -> ExperimentResult:
-    from scipy.fft import dct
     import pywt
+    from scipy.fft import dct
 
     size = min(n, 32)
     identity = np.eye(size)
     if "Hadamard" in name or "Bernoulli" in name:
-        matrix = np.asarray([cil_op_fastwht_2d(row.reshape(1, -1) @ np.ones((size, 1)) if False else identity, "sequency")]) if False else None
         from scipy.linalg import hadamard
 
         matrix = hadamard(size) / np.sqrt(size)
@@ -108,7 +114,9 @@ def _matrix_experiment(name: str, n: int, output: Path, image: NDArray, rng) -> 
         matrix = rng.standard_normal((size, size)) / np.sqrt(size)
     else:
         matrix = pywt.Wavelet("db2").dec_lo
-        matrix = np.asarray([np.roll(np.pad(matrix, (0, size - len(matrix))), shift) for shift in range(size)])
+        matrix = np.asarray(
+            [np.roll(np.pad(matrix, (0, size - len(matrix))), shift) for shift in range(size)]
+        )
     fig, axes = _pyplot().subplots(1, 2, figsize=(8, 3.5))
     axes[0].imshow(np.real(matrix), cmap="gray", aspect="auto")
     axes[0].set_title(f"{name}: real part")
@@ -158,7 +166,9 @@ def _sampling_experiment(name: str, n: int, output: Path, image: NDArray, rng) -
     axes[1].set_title("zero-filled inverse")
     for axis in axes:
         axis.set_axis_off()
-    return ExperimentResult(name, _save_figure(fig, output), {"samples": float(len(index)), "pattern": label})
+    return ExperimentResult(
+        name, _save_figure(fig, output), {"samples": float(len(index)), "pattern": label}
+    )
 
 
 def _wavelet_experiment(name: str, n: int, output: Path, image: NDArray, rng) -> ExperimentResult:
@@ -181,7 +191,9 @@ def _wavelet_experiment(name: str, n: int, output: Path, image: NDArray, rng) ->
             keep = max(1, round(fraction * coefficients.size))
             threshold = np.partition(np.abs(coefficients), -keep)[-keep]
             sparse = coefficients * (np.abs(coefficients) >= threshold)
-            axis.imshow(cil_scale_to_01(wavelet_reconstruct2(sparse, n, levels, "db4")), cmap="gray")
+            axis.imshow(
+                cil_scale_to_01(wavelet_reconstruct2(sparse, n, levels, "db4")), cmap="gray"
+            )
             axis.set_title(f"{100 * fraction:g}%")
             axis.set_axis_off()
     return ExperimentResult(name, _save_figure(fig, output), {})
@@ -205,8 +217,8 @@ def _radon_experiment(name: str, n: int, output: Path, image: NDArray, rng) -> E
 
 
 def _sparsity_experiment(name: str, n: int, output: Path, image: NDArray, rng) -> ExperimentResult:
-    from scipy.fft import dctn
     import pywt
+    from scipy.fft import dctn
 
     levels = max(1, min(4, pywt.dwt_max_level(n, pywt.Wavelet("db4").dec_len)))
     transforms = {
@@ -237,7 +249,11 @@ def _scalar_plot(name: str, n: int, output: Path, image: NDArray, rng) -> Experi
         axis.plot(x, np.log1p(np.exp(x)), label="softplus")
     elif "huber" in name.lower():
         delta = 1
-        axis.plot(x, np.where(np.abs(x) <= delta, x * x / 2, delta * (np.abs(x) - delta / 2)), label="Huber")
+        axis.plot(
+            x,
+            np.where(np.abs(x) <= delta, x * x / 2, delta * (np.abs(x) - delta / 2)),
+            label="Huber",
+        )
         axis.plot(x, np.abs(x), "--", label="absolute value")
     elif "soft" in name.lower():
         for threshold in (0.5, 1.0, 1.5):
@@ -265,7 +281,9 @@ def _mri_experiment(name: str, n: int, output: Path, image: NDArray, rng) -> Exp
     return ExperimentResult(name, _save_figure(fig, output), {"coils": 8.0})
 
 
-def _reconstruction_experiment(name: str, n: int, output: Path, image: NDArray, rng) -> ExperimentResult:
+def _reconstruction_experiment(
+    name: str, n: int, output: Path, image: NDArray, rng
+) -> ExperimentResult:
     count = max(1, round(0.25 * n * n))
     index, _ = cil_spf2_gcircle(n, count, 2.0, 0, max(2, min(5, int(np.log2(n)) - 1)), rng=rng)
     mask = np.zeros(n * n, dtype=bool)
@@ -280,15 +298,22 @@ def _reconstruction_experiment(name: str, n: int, output: Path, image: NDArray, 
     coefficients = wavelet_decompose2(zero_filled, levels, "db4")
     keep = max(1, round(0.08 * len(coefficients)))
     threshold = np.partition(np.abs(coefficients), -keep)[-keep]
-    sparse = cil_scale_to_01(wavelet_reconstruct2(coefficients * (np.abs(coefficients) >= threshold), n, levels, "db4"))
+    sparse = cil_scale_to_01(
+        wavelet_reconstruct2(coefficients * (np.abs(coefficients) >= threshold), n, levels, "db4")
+    )
     fig, axes = _pyplot().subplots(1, 3, figsize=(9, 3.2))
-    for axis, value, title in zip(axes, (image, zero_filled, sparse), ("truth", "zero-filled", "sparse wavelet"), strict=True):
+    for axis, value, title in zip(
+        axes, (image, zero_filled, sparse), ("truth", "zero-filled", "sparse wavelet"), strict=True
+    ):
         axis.imshow(value, cmap="gray")
         axis.set_title(title)
         axis.set_axis_off()
+
     def psnr(candidate):
+        """Compute PSNR against the normalized reference image."""
         mse = float(np.mean((image - candidate) ** 2))
         return float("inf") if mse == 0 else float(10 * np.log10(1 / mse))
+
     metrics = {"psnr_zero_filled": psnr(zero_filled), "psnr_sparse": psnr(sparse)}
     return ExperimentResult(name, _save_figure(fig, output), metrics)
 
@@ -306,48 +331,101 @@ def _config(name: str, n: int) -> dict[str, float | int | str]:
 
 
 MATRIX_EXPERIMENTS = {
-    "Bernoulli_DWT_matrix", "Fourier_DWT_matrix", "Hadamard_DWT_matrix", "DCTfig",
-    "DFT_fig", "Hadamard_matrices", "Gauss_DWT_matrix", "Fourier_transform_wavelet",
+    "Bernoulli_DWT_matrix",
+    "Fourier_DWT_matrix",
+    "Hadamard_DWT_matrix",
+    "DCTfig",
+    "DFT_fig",
+    "Hadamard_matrices",
+    "Gauss_DWT_matrix",
+    "Fourier_transform_wavelet",
     "Fourier_DWT_w_lines",
 }
 SAMPLING_EXPERIMENTS = {
-    "Compare_binary_sampling_techniques", "Compare_Fourier_sampling_techniques",
-    "Compare_binary_sampling_modalities", "Compare_binary_sampling_modalities_color",
-    "Compare_binary_sampling_modalities2", "Compare_sampling_patterns_fourier",
-    "Demo_visualize_patterns", "Show_2d_MRI_patterns", "Show_different_walsh_patterns",
-    "Show_gauss_patterns_different_levels", "Show_gaussian_fourier_sampling_maps",
-    "Show_walsh_DAS_DIS", "Compare_power_law_fourier", "Compute_optimal_alpha",
-    "Show_DAS_density", "Show_DAS_vs_DIS", "Show_DAS_vs_DIS_for_diff_p",
-    "Show_four_DAS_diffent_eps", "Show_had_DAS_diffent_eps", "Show_had_DIS",
+    "Compare_binary_sampling_techniques",
+    "Compare_Fourier_sampling_techniques",
+    "Compare_binary_sampling_modalities",
+    "Compare_binary_sampling_modalities_color",
+    "Compare_binary_sampling_modalities2",
+    "Compare_sampling_patterns_fourier",
+    "Demo_visualize_patterns",
+    "Show_2d_MRI_patterns",
+    "Show_different_walsh_patterns",
+    "Show_gauss_patterns_different_levels",
+    "Show_gaussian_fourier_sampling_maps",
+    "Show_walsh_DAS_DIS",
+    "Compare_power_law_fourier",
+    "Compute_optimal_alpha",
+    "Show_DAS_density",
+    "Show_DAS_vs_DIS",
+    "Show_DAS_vs_DIS_for_diff_p",
+    "Show_four_DAS_diffent_eps",
+    "Show_had_DAS_diffent_eps",
+    "Show_had_DIS",
 }
 WAVELET_EXPERIMENTS = {
-    "Image_DWT_flip", "Draw_DB_wavelets", "Draw_per_and_nonper_wave", "Wave_approx",
-    "Wave_approx_phantom", "Wave_approx_spaces", "Wave_coeff_of_function", "Wavelet_scales_2D",
-    "Compare_resolutions", "Flip_test_fourier", "Flip_test_gauss", "Permutation_test_fourier",
+    "Image_DWT_flip",
+    "Draw_DB_wavelets",
+    "Draw_per_and_nonper_wave",
+    "Wave_approx",
+    "Wave_approx_phantom",
+    "Wave_approx_spaces",
+    "Wave_coeff_of_function",
+    "Wavelet_scales_2D",
+    "Compare_resolutions",
+    "Flip_test_fourier",
+    "Flip_test_gauss",
+    "Permutation_test_fourier",
 }
 SPARSITY_EXPERIMENTS = {
-    "Compare_sparsifying_transforms_binary", "Compare_wavelet_sparsity", "Gradient_image",
-    "Compare_sparsifying_transforms_fourier", "Local_sparsity_percentage",
+    "Compare_sparsifying_transforms_binary",
+    "Compare_wavelet_sparsity",
+    "Gradient_image",
+    "Compare_sparsifying_transforms_fourier",
+    "Local_sparsity_percentage",
 }
 RADON_EXPERIMENTS = {
-    "Show_gibbs_phantom", "Wavelet_rec_from_Radon_lasso", "Wavelet_rec_from_Radon_spgl1",
-    "Cont_radon_example", "Ground_truth", "Inverse_crime_experiment",
+    "Show_gibbs_phantom",
+    "Wavelet_rec_from_Radon_lasso",
+    "Wavelet_rec_from_Radon_spgl1",
+    "Cont_radon_example",
+    "Ground_truth",
+    "Inverse_crime_experiment",
 }
 SCALAR_EXPERIMENTS = {
-    "Create_cont_disc_func", "Draw_huber_function", "Draw_soft_thresholding",
-    "Plot_activation_functions", "Gaussl1minbasic",
+    "Create_cont_disc_func",
+    "Draw_huber_function",
+    "Draw_soft_thresholding",
+    "Plot_activation_functions",
+    "Gaussl1minbasic",
 }
 MRI_EXPERIMENTS = {"Plot_sensitivity_profiles"}
 RECONSTRUCTION_EXPERIMENTS = {
-    "Candes_Romberg_Tao_experiment", "Compare_wavelet_TV", "Compute_psnr_lasso_lambda",
-    "Create_psnr_lasso_plot", "Demo_create_psnr_lasso_plot", "Compare_reweighting",
-    "Compute_psnr_curve_fourier", "Compute_psnr_curve_walsh", "Read_psnr_values_and_create_plot",
-    "Sample_brain_text_comparison", "Compare_decoders", "Compare_TV_and_wavelet",
-    "Stab_and_Rob_experiment", "Demo_create_image_crop",
+    "Candes_Romberg_Tao_experiment",
+    "Compare_wavelet_TV",
+    "Compute_psnr_lasso_lambda",
+    "Create_psnr_lasso_plot",
+    "Demo_create_psnr_lasso_plot",
+    "Compare_reweighting",
+    "Compute_psnr_curve_fourier",
+    "Compute_psnr_curve_walsh",
+    "Read_psnr_values_and_create_plot",
+    "Sample_brain_text_comparison",
+    "Compare_decoders",
+    "Compare_TV_and_wavelet",
+    "Stab_and_Rob_experiment",
+    "Demo_create_image_crop",
 }
 CONFIG_EXPERIMENTS = {
-    "config_psnr", "config_psnr_walsh", "config_psnr45", "config_psnr46", "config_psnr47",
-    "config_psnr48", "config_psnr51", "config_psnr52", "config_psnr53",
+    "config_psnr",
+    "config_psnr_walsh",
+    "config_psnr45",
+    "config_psnr46",
+    "config_psnr47",
+    "config_psnr48",
+    "config_psnr51",
+    "config_psnr52",
+    "config_psnr53",
 }
 
 
@@ -355,8 +433,14 @@ def experiment_names() -> set[str]:
     """Return every chapter experiment/config stem handled by the runner."""
 
     return set().union(
-        MATRIX_EXPERIMENTS, SAMPLING_EXPERIMENTS, WAVELET_EXPERIMENTS, SPARSITY_EXPERIMENTS,
-        RADON_EXPERIMENTS, SCALAR_EXPERIMENTS, MRI_EXPERIMENTS, RECONSTRUCTION_EXPERIMENTS,
+        MATRIX_EXPERIMENTS,
+        SAMPLING_EXPERIMENTS,
+        WAVELET_EXPERIMENTS,
+        SPARSITY_EXPERIMENTS,
+        RADON_EXPERIMENTS,
+        SCALAR_EXPERIMENTS,
+        MRI_EXPERIMENTS,
+        RECONSTRUCTION_EXPERIMENTS,
         CONFIG_EXPERIMENTS,
     )
 
@@ -411,7 +495,19 @@ def legacy_experiment_main(name: str) -> None:
     parser.add_argument("--seed", type=int, default=0)
     arguments = parser.parse_args()
     result = run_legacy_experiment(
-        name, output_dir=arguments.output_dir, image_path=arguments.image,
-        n=arguments.size, seed=arguments.seed,
+        name,
+        output_dir=arguments.output_dir,
+        image_path=arguments.image,
+        n=arguments.size,
+        seed=arguments.seed,
     )
-    print(json.dumps({"name": result.name, "outputs": [str(path) for path in result.outputs], "metrics": result.metrics}, indent=2))
+    print(
+        json.dumps(
+            {
+                "name": result.name,
+                "outputs": [str(path) for path in result.outputs],
+                "metrics": result.metrics,
+            },
+            indent=2,
+        )
+    )

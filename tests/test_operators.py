@@ -1,6 +1,5 @@
 import numpy as np
 import pytest
-
 from cilib import (
     cil_cont_radon_transform_ellipses,
     cil_op_binary_circulant_2d,

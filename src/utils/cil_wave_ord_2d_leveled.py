@@ -1,9 +1,5 @@
-"""Python compatibility entry for the former ``cil_wave_ord_2d_leveled.m`` file."""
+"""Compatibility entry for the former ``cil_wave_ord_2d_leveled.m`` function."""
 
-from pathlib import Path as _Path
-import sys as _sys
-_ROOT = next(parent for parent in _Path(__file__).resolve().parents if (parent / "pyproject.toml").is_file())
-_sys.path.insert(0, str(_ROOT / "python"))
-from cilib import cil_wave_ord_2d_leveled as cil_wave_ord_2d_leveled
+from cilib import cil_wave_ord_2d_leveled
 
 __all__ = ["cil_wave_ord_2d_leveled"]

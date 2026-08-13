@@ -8,8 +8,8 @@ import numpy as np
 from numpy.typing import ArrayLike, NDArray
 
 from ._indexing import as_index_array, flatten_f, reshape_f
-from .wavelets import wavelet_decompose2, wavelet_reconstruct2
 from .frames import DirectionalFrame
+from .wavelets import wavelet_decompose2, wavelet_reconstruct2
 
 
 def _is_forward(mode: int | str) -> bool:
@@ -104,7 +104,9 @@ def cil_op_subs_fastwht_2d(
     return flatten_f(transformed)
 
 
-def cil_op_binary_circulant_2d(x: ArrayLike, mode: int | str, spectrum: ArrayLike, indices: ArrayLike) -> NDArray:
+def cil_op_binary_circulant_2d(
+    x: ArrayLike, mode: int | str, spectrum: ArrayLike, indices: ArrayLike
+) -> NDArray:
     """Apply a subsampled circular convolution or its adjoint."""
 
     diagonal = np.asarray(spectrum)
@@ -163,7 +165,11 @@ def cil_op_binary_scramble_wavelet_2d(
     perm = as_index_array(permutation, n * n)
     if len(perm) != n * n or len(np.unique(perm)) != n * n:
         raise ValueError("permutation must contain every integer in range(n**2)")
-    inverse = np.argsort(perm) if inverse_permutation is None else as_index_array(inverse_permutation, n * n)
+    inverse = (
+        np.argsort(perm)
+        if inverse_permutation is None
+        else as_index_array(inverse_permutation, n * n)
+    )
     if len(inverse) != n * n or not np.array_equal(inverse[perm], np.arange(n * n)):
         raise ValueError("inverse_permutation is not the inverse of permutation")
     if _is_forward(mode):
@@ -204,7 +210,11 @@ def cil_op_fastwht_wavelet_2d(
 
 
 def cil_op_dense_wavelet_2d(
-    x: ArrayLike, mode: int | str, matrix: ArrayLike, wave_name: str = "db4", nres: int | None = None
+    x: ArrayLike,
+    mode: int | str,
+    matrix: ArrayLike,
+    wave_name: str = "db4",
+    nres: int | None = None,
 ) -> NDArray:
     """Compose a dense/sparse matrix with an inverse periodic DWT."""
 
@@ -216,13 +226,19 @@ def cil_op_dense_wavelet_2d(
     if nres is None:
         nres = int(np.log2(n))
     if _is_forward(mode):
-        return np.asarray(operator @ flatten_f(wavelet_reconstruct2(x, n, nres, wave_name))).reshape(-1)
+        return np.asarray(
+            operator @ flatten_f(wavelet_reconstruct2(x, n, nres, wave_name))
+        ).reshape(-1)
     image = reshape_f(operator.conjugate().T @ np.asarray(x).reshape(-1), (n, n))
     return wavelet_decompose2(image, nres, wave_name)
 
 
 def cil_op_cont_radon_2d(
-    x: ArrayLike, mode: int | str, matrix: ArrayLike, radial_indices: ArrayLike, sinogram_shape: tuple[int, int]
+    x: ArrayLike,
+    mode: int | str,
+    matrix: ArrayLike,
+    radial_indices: ArrayLike,
+    sinogram_shape: tuple[int, int],
 ) -> NDArray:
     """Apply a matrix Radon operator while selecting radial bins in every view."""
 

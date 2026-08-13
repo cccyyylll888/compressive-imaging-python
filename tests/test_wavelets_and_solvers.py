@@ -1,6 +1,5 @@
 import numpy as np
 import pytest
-
 from cilib import (
     cil_fista_solver,
     cil_fista_solver_weighted,

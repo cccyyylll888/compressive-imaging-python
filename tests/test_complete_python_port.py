@@ -4,7 +4,6 @@ import csv
 from pathlib import Path
 
 import numpy as np
-
 from cilib.continuous import cil_get_cont_fourier_wavelet_data, cil_op_cont_fourier_wavelet_2d
 from cilib.frames import curvelet_frame, shearlet_frame
 from cilib.imaging import cil_discrete_radon, cil_inverse_radon
@@ -12,7 +11,6 @@ from cilib.misc import generate_sensitivity_map, line_mask
 from cilib.operators import cil_op_fourier_curvelet_2d
 from cilib.sampling import cil_spf2_DIS, cil_sph1_rect2
 from cilib.solvers import cil_bpdn_solver, cil_tv_prox
-
 
 ROOT = Path(__file__).resolve().parents[1]
 
@@ -29,7 +27,10 @@ def _adjoint_error(operator, domain_size: int, range_size: int, seed: int = 0) -
 def test_directional_frames_are_parseval_and_operator_is_adjoint():
     rng = np.random.default_rng(4)
     image = rng.standard_normal((16, 16))
-    for frame in (curvelet_frame(16, scales=2, directions=4), shearlet_frame(16, scales=2, shears=1)):
+    for frame in (
+        curvelet_frame(16, scales=2, directions=4),
+        shearlet_frame(16, scales=2, shears=1),
+    ):
         reconstructed = frame.synthesis(frame.analysis(image))
         np.testing.assert_allclose(reconstructed.real, image, atol=1e-11)
     frame = curvelet_frame(8, scales=1, directions=4)
@@ -55,7 +56,9 @@ def test_bpdn_identity_and_tv_prox():
     noisy[:, 12:] = 1
     noisy += np.random.default_rng(1).normal(scale=0.15, size=noisy.shape)
     denoised = cil_tv_prox(noisy, 0.12, iterations=80)
-    tv = lambda x: np.sum(np.sqrt(np.diff(x, axis=0, append=x[-1:]) ** 2 + np.diff(x, axis=1, append=x[:, -1:]) ** 2))
+    tv = lambda x: np.sum(
+        np.sqrt(np.diff(x, axis=0, append=x[-1:]) ** 2 + np.diff(x, axis=1, append=x[:, -1:]) ** 2)
+    )
     assert tv(denoised) < tv(noisy)
 
 

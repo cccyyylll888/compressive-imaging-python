@@ -97,7 +97,9 @@ def cil_get_cont_fourier_wavelet_data(
         raise ValueError("indices fall outside the Fourier grid")
     if levels is None:
         levels = int(np.log2(m))
-    scaling = cil_get_scaling_matrix_bd(vm, n, m) if boundary else cil_get_scaling_matrix_per(vm, n, m)
+    scaling = (
+        cil_get_scaling_matrix_bd(vm, n, m) if boundary else cil_get_scaling_matrix_per(vm, n, m)
+    )
     return ContinuousFourierWaveletData(n, m, index_array, vm, levels, f"db{vm}", scaling, boundary)
 
 

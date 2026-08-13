@@ -29,7 +29,9 @@ def _validate_sample_count(n: int, count: int) -> None:
         raise ValueError("nbr_samples must lie between 0 and n**2")
 
 
-def _sample_candidates(candidates: ArrayLike, count: int, generator: np.random.Generator) -> NDArray[np.intp]:
+def _sample_candidates(
+    candidates: ArrayLike, count: int, generator: np.random.Generator
+) -> NDArray[np.intp]:
     values = np.asarray(candidates, dtype=np.intp).reshape(-1)
     if not 0 <= count <= len(values):
         raise ValueError(f"cannot draw {count} distinct samples from {len(values)} candidates")
@@ -38,7 +40,9 @@ def _sample_candidates(candidates: ArrayLike, count: int, generator: np.random.G
     return np.asarray(generator.choice(values, count, replace=False), dtype=np.intp)
 
 
-def _weighted_choice(probabilities: ArrayLike, count: int, generator: np.random.Generator) -> NDArray[np.intp]:
+def _weighted_choice(
+    probabilities: ArrayLike, count: int, generator: np.random.Generator
+) -> NDArray[np.intp]:
     weights = np.asarray(probabilities, dtype=float).reshape(-1)
     if np.any(~np.isfinite(weights)) or np.any(weights < 0):
         raise ValueError("probabilities must be finite and nonnegative")
@@ -47,7 +51,9 @@ def _weighted_choice(probabilities: ArrayLike, count: int, generator: np.random.
     total = weights.sum()
     if total <= 0 and count:
         raise ValueError("at least one probability must be positive")
-    return np.asarray(generator.choice(len(weights), count, replace=False, p=weights / total), dtype=np.intp)
+    return np.asarray(
+        generator.choice(len(weights), count, replace=False, p=weights / total), dtype=np.intp
+    )
 
 
 def cil_map_norm(x: ArrayLike, y: ArrayLike, p: float) -> NDArray[np.float64]:
@@ -71,12 +77,15 @@ def cil_shape_ball(center: tuple[float, float], radius: float, p_norm: float = 2
         raise ValueError("radius must be nonnegative")
 
     def ball(x: NDArray, y: NDArray, scale: float) -> NDArray:
+        """Return the indicator of the scaled p-norm ball."""
         return cil_map_norm(x - center[0], y - center[1], p_norm) <= radius * scale
 
     return ball
 
 
-def cil_shape_ring(center: tuple[float, float], inner_radius: float, outer_radius: float, p_norm: float = 2) -> ShapeFunction:
+def cil_shape_ring(
+    center: tuple[float, float], inner_radius: float, outer_radius: float, p_norm: float = 2
+) -> ShapeFunction:
     """Return a scalable ring predicate."""
 
     if not 0 <= inner_radius <= outer_radius:
@@ -98,7 +107,9 @@ def cil_shape(shape_function: ShapeFunction, n: int, scale: float) -> NDArray[np
     return mask
 
 
-def cil_compute_bin_sizes(n: int, shape_function: ShapeFunction, scales: ArrayLike) -> NDArray[np.int64]:
+def cil_compute_bin_sizes(
+    n: int, shape_function: ShapeFunction, scales: ArrayLike
+) -> NDArray[np.int64]:
     """Count entries in each nested shape level and the exterior level."""
 
     scale_values = np.asarray(scales).reshape(-1)
@@ -140,7 +151,9 @@ def cil_sp_from_shape(
         candidates = np.flatnonzero(flatten_f(current & ~previous))
         samples.append(_sample_candidates(candidates, int(count), generator))
         previous = current
-    samples.append(_sample_candidates(np.flatnonzero(flatten_f(~previous)), int(counts[-1]), generator))
+    samples.append(
+        _sample_candidates(np.flatnonzero(flatten_f(~previous)), int(counts[-1]), generator)
+    )
     return np.concatenate(samples) if samples else np.empty(0, dtype=np.intp)
 
 
@@ -170,6 +183,7 @@ def cil_compute_nbr_samples_in_each_level(
     probabilities = probabilities / probabilities.sum()
 
     def total(scale: float) -> int:
+        """Count rounded samples after scaling and capacity clipping."""
         return int(np.minimum(np.floor(scale * probabilities + 0.5), capacity).sum())
 
     lower, upper = 0.0, float(nbr_samples)
@@ -188,7 +202,7 @@ def cil_compute_nbr_samples_in_each_level(
         candidates = np.flatnonzero(allocation.ravel() > 0)
         priority = (allocation.ravel() - raw.ravel())[candidates]
         order = candidates[np.argsort(-priority, kind="stable")]
-        allocation.ravel()[order[: -difference]] -= 1
+        allocation.ravel()[order[:-difference]] -= 1
     elif difference > 0:
         candidates = np.flatnonzero(allocation.ravel() < capacity.ravel())
         priority = (raw.ravel() - allocation.ravel())[candidates]
@@ -208,7 +222,9 @@ def cil_compute_nbr_samples_in_each_level(
     return allocation
 
 
-def cil_sp2_uniform(n: int, nbr_samples: int, *, rng: RngLike = None) -> tuple[NDArray[np.intp], str]:
+def cil_sp2_uniform(
+    n: int, nbr_samples: int, *, rng: RngLike = None
+) -> tuple[NDArray[np.intp], str]:
     """Sample pixels uniformly without replacement."""
 
     _validate_sample_count(n, nbr_samples)
@@ -254,6 +270,7 @@ def cil_sp2_exp(
     level_index[r0:] = np.arange(nbr_levels - r0 + 1)
 
     def count_for(b: float) -> NDArray[np.int64]:
+        """Return sample counts generated by exponential rate ``b``."""
         density = np.exp(-((b * level_index / (nbr_levels - r0)) ** a))
         raw = density * bins
         counts = np.minimum(np.floor(raw + 0.5), bins).astype(np.int64)
@@ -286,53 +303,137 @@ def cil_sp2_exp(
 
 
 def cil_spf2_exp(
-    n: int, nbr_samples: int, a: float, r0: int, nbr_levels: int, radius: float, p_norm: float, *, rng: RngLike = None
+    n: int,
+    nbr_samples: int,
+    a: float,
+    r0: int,
+    nbr_levels: int,
+    radius: float,
+    p_norm: float,
+    *,
+    rng: RngLike = None,
 ) -> tuple[NDArray[np.intp], str]:
+    """Generate a centred exponential multilevel Fourier pattern."""
+
     shape_function = cil_shape_ball((n / 2 - 1, n / 2 - 1), radius, p_norm)
     indices, _ = cil_sp2_exp(n, nbr_samples, shape_function, a, r0, nbr_levels, rng=rng)
     return indices, f"f_exp{p_norm:g}"
 
 
 def cil_sph2_exp(
-    n: int, nbr_samples: int, a: float, r0: int, nbr_levels: int, radius: float, p_norm: float, *, rng: RngLike = None
+    n: int,
+    nbr_samples: int,
+    a: float,
+    r0: int,
+    nbr_levels: int,
+    radius: float,
+    p_norm: float,
+    *,
+    rng: RngLike = None,
 ) -> tuple[NDArray[np.intp], str]:
+    """Generate a corner-centred exponential multilevel Walsh pattern."""
+
     shape_function = cil_shape_ball((0, 0), radius, p_norm)
     indices, _ = cil_sp2_exp(n, nbr_samples, shape_function, a, r0, nbr_levels, rng=rng)
     return indices, f"h_exp{p_norm:g}".replace(".", "_")
 
 
-def cil_spf2_gcircle(n: int, nbr_samples: int, a: float, r0: int, nbr_levels: int, *, rng: RngLike = None):
+def cil_spf2_gcircle(
+    n: int,
+    nbr_samples: int,
+    a: float,
+    r0: int,
+    nbr_levels: int,
+    *,
+    rng: RngLike = None,
+) -> tuple[NDArray[np.intp], str]:
+    """Fourier exponential sampling in circular levels."""
+
     return cil_spf2_exp(n, nbr_samples, a, r0, nbr_levels, 1 / np.sqrt(2), 2, rng=rng)
 
 
-def cil_spf2_gdiamond(n: int, nbr_samples: int, a: float, r0: int, nbr_levels: int, *, rng: RngLike = None):
+def cil_spf2_gdiamond(
+    n: int,
+    nbr_samples: int,
+    a: float,
+    r0: int,
+    nbr_levels: int,
+    *,
+    rng: RngLike = None,
+) -> tuple[NDArray[np.intp], str]:
+    """Fourier exponential sampling in diamond-shaped levels."""
+
     return cil_spf2_exp(n, nbr_samples, a, r0, nbr_levels, 1, 1, rng=rng)
 
 
-def cil_spf2_gsquare(n: int, nbr_samples: int, a: float, r0: int, nbr_levels: int, *, rng: RngLike = None):
+def cil_spf2_gsquare(
+    n: int,
+    nbr_samples: int,
+    a: float,
+    r0: int,
+    nbr_levels: int,
+    *,
+    rng: RngLike = None,
+) -> tuple[NDArray[np.intp], str]:
+    """Fourier exponential sampling in square levels."""
+
     return cil_spf2_exp(n, nbr_samples, a, r0, nbr_levels, 0.5, np.inf, rng=rng)
 
 
-def cil_sph2_gcircle(n: int, nbr_samples: int, a: float, r0: int, nbr_levels: int, *, rng: RngLike = None):
+def cil_sph2_gcircle(
+    n: int,
+    nbr_samples: int,
+    a: float,
+    r0: int,
+    nbr_levels: int,
+    *,
+    rng: RngLike = None,
+) -> tuple[NDArray[np.intp], str]:
+    """Walsh exponential sampling in quarter-circular levels."""
+
     return cil_sph2_exp(n, nbr_samples, a, r0, nbr_levels, np.sqrt(2), 2, rng=rng)
 
 
-def cil_sph2_gsquare(n: int, nbr_samples: int, a: float, r0: int, nbr_levels: int, *, rng: RngLike = None):
+def cil_sph2_gsquare(
+    n: int,
+    nbr_samples: int,
+    a: float,
+    r0: int,
+    nbr_levels: int,
+    *,
+    rng: RngLike = None,
+) -> tuple[NDArray[np.intp], str]:
+    """Walsh exponential sampling in corner-aligned square levels."""
+
     return cil_sph2_exp(n, nbr_samples, a, r0, nbr_levels, 1, np.inf, rng=rng)
 
 
-def cil_spf2_power_law(n: int, nbr_samples: int, alpha: float, *, rng: RngLike = None):
+def cil_spf2_power_law(
+    n: int, nbr_samples: int, alpha: float, *, rng: RngLike = None
+) -> tuple[NDArray[np.intp], str]:
+    """Draw centred Fourier samples with power-law density."""
+
     indices, _ = cil_sp2_power_law(n, nbr_samples, alpha, (n / 2, n / 2), rng=rng)
     return indices, f"fpower_law_{alpha:g}"
 
 
-def cil_sph2_power_law(n: int, nbr_samples: int, alpha: float, *, rng: RngLike = None):
+def cil_sph2_power_law(
+    n: int, nbr_samples: int, alpha: float, *, rng: RngLike = None
+) -> tuple[NDArray[np.intp], str]:
+    """Draw corner-centred Walsh samples with power-law density."""
+
     indices, _ = cil_sp2_power_law(n, nbr_samples, alpha, (1, 1), rng=rng)
     return indices, f"hpower_law_{alpha:g}"
 
 
 def _two_level(
-    n: int, nbr_samples: int, p_norm: float, r_factor: float, center: tuple[float, float], *, rng: RngLike
+    n: int,
+    nbr_samples: int,
+    p_norm: float,
+    r_factor: float,
+    center: tuple[float, float],
+    *,
+    rng: RngLike,
 ) -> tuple[NDArray[np.intp], str]:
     _validate_sample_count(n, nbr_samples)
     if r_factor <= 0:
@@ -353,15 +454,35 @@ def _two_level(
         selected = _sample_candidates(selected, nbr_samples, generator)
     elif len(selected) < nbr_samples:
         complement = np.setdiff1d(np.arange(n * n), selected, assume_unique=True)
-        selected = np.concatenate((selected, _sample_candidates(complement, nbr_samples - len(selected), generator)))
+        selected = np.concatenate(
+            (selected, _sample_candidates(complement, nbr_samples - len(selected), generator))
+        )
     return np.sort(selected), f"2level_l_{'inf' if np.isinf(p_norm) else int(p_norm)}"
 
 
-def cil_spf2_2level(n: int, nbr_samples: int, p_norm: float = np.inf, r_factor: float = 2, *, rng: RngLike = None):
+def cil_spf2_2level(
+    n: int,
+    nbr_samples: int,
+    p_norm: float = np.inf,
+    r_factor: float = 2,
+    *,
+    rng: RngLike = None,
+) -> tuple[NDArray[np.intp], str]:
+    """Fully sample a centred Fourier region, then sample its complement."""
+
     return _two_level(n, nbr_samples, p_norm, r_factor, (n / 2, n / 2), rng=rng)
 
 
-def cil_sph2_2level(n: int, nbr_samples: int, p_norm: float = np.inf, r_factor: float = 2, *, rng: RngLike = None):
+def cil_sph2_2level(
+    n: int,
+    nbr_samples: int,
+    p_norm: float = np.inf,
+    r_factor: float = 2,
+    *,
+    rng: RngLike = None,
+) -> tuple[NDArray[np.intp], str]:
+    """Fully sample a low-sequency Walsh region, then its complement."""
+
     return _two_level(n, nbr_samples, p_norm, r_factor, (0, 0), rng=rng)
 
 
@@ -383,7 +504,9 @@ def cil_spf2_power_law_2d_hlines(n: int, nbr_samples: int, alpha: float, *, rng:
     return np.flatnonzero(flatten_f(mask)), f"fpower_law_2d_hlines_{alpha:g}"
 
 
-def cil_spf2_map(n: int, nbr_samples: int, function: Callable[[NDArray], NDArray], *, rng: RngLike = None):
+def cil_spf2_map(
+    n: int, nbr_samples: int, function: Callable[[NDArray], NDArray], *, rng: RngLike = None
+):
     """Generate a centred 2-D pattern by transforming uniform samples."""
 
     _validate_sample_count(n, nbr_samples)
@@ -413,6 +536,7 @@ def cil_spf2_spiral(n: int, nbr_samples: int, a: float = 0.5, b: float = 0.2):
         raise ValueError("a and b must be positive")
 
     def pattern(points_per_side: float) -> NDArray[np.intp]:
+        """Build a Cartesian sampling pattern at the requested density."""
         count = max(2, int(round(points_per_side * n)))
         stop = (np.log(n / 2) / b) ** (1 / a)
         t = np.linspace(0, stop, count)
@@ -460,6 +584,7 @@ def cil_spf2_pdf(
     cumulative = np.concatenate(([0.0], cumulative / cumulative[-1]))
 
     def draw(count: int) -> NDArray:
+        """Draw continuous radii by inverse-transform sampling."""
         return np.interp(generator.random(count), cumulative, grid)
 
     chosen: set[int] = set()
@@ -521,9 +646,13 @@ def cil_sph2_gauss(n: int, nbr_samples: int, full_levels: int = 0, *, rng: RngLi
         mask[coordinates[0], coordinates[1]] = True
     indices = np.flatnonzero(flatten_f(mask))
     if len(indices) > nbr_samples:
-        fixed = np.flatnonzero(flatten_f(np.pad(np.ones((side, side), dtype=bool), ((0, n - side), (0, n - side)))))
+        fixed = np.flatnonzero(
+            flatten_f(np.pad(np.ones((side, side), dtype=bool), ((0, n - side), (0, n - side))))
+        )
         rest = np.setdiff1d(indices, fixed, assume_unique=True)
-        indices = np.concatenate((fixed, _sample_candidates(rest, nbr_samples - len(fixed), generator)))
+        indices = np.concatenate(
+            (fixed, _sample_candidates(rest, nbr_samples - len(fixed), generator))
+        )
     return np.sort(indices), "gauss"
 
 
@@ -539,9 +668,18 @@ def cil_compute_density_DAS_fourier(n: int, sparsity: ArrayLike, vm: int) -> NDA
     matrix = np.zeros((levels, levels), dtype=float)
     for k1 in range(levels):
         for k2 in range(k1, levels):
-            value = sum(local[l] * 2 ** (-(2 * q + 1) * (k1 - l) - (2 * q + 1) * (k2 - l)) for l in range(k1 + 1))
-            value += sum(local[l] * 2 ** (-(l - k1) - (2 * q + 1) * (k2 - l)) for l in range(k1 + 1, k2 + 1))
-            value += sum(local[l] * 2 ** (-(l - k1) - (2 * vm + 1) * (l - k2)) for l in range(k2 + 1, levels))
+            value = sum(
+                local[level] * 2 ** (-(2 * q + 1) * (k1 - level) - (2 * q + 1) * (k2 - level))
+                for level in range(k1 + 1)
+            )
+            value += sum(
+                local[level] * 2 ** (-(level - k1) - (2 * q + 1) * (k2 - level))
+                for level in range(k1 + 1, k2 + 1)
+            )
+            value += sum(
+                local[level] * 2 ** (-(level - k1) - (2 * vm + 1) * (level - k2))
+                for level in range(k2 + 1, levels)
+            )
             matrix[k1, k2] = matrix[k2, k1] = value
     matrix[:, 0] *= 2
     matrix[0, :] *= 2
@@ -578,12 +716,19 @@ def cil_spf2_DAS(n: int, nbr_samples: int, sparsity: ArrayLike, vm: int, *, rng:
     for row_level, rows in enumerate(bands):
         for column_level, cols in enumerate(bands):
             candidates = flatten_f(rows[:, None] + cols[None, :] * n)
-            samples.append(_sample_candidates(candidates, int(counts[row_level, column_level]), generator))
+            samples.append(
+                _sample_candidates(candidates, int(counts[row_level, column_level]), generator)
+            )
     return np.sort(np.concatenate(samples)), "DAS"
 
 
 def cil_sph2_multi(
-    nbr_samples: int, density: ArrayLike, vertical_bounds: ArrayLike, horizontal_bounds: ArrayLike, *, rng: RngLike = None
+    nbr_samples: int,
+    density: ArrayLike,
+    vertical_bounds: ArrayLike,
+    horizontal_bounds: ArrayLike,
+    *,
+    rng: RngLike = None,
 ) -> NDArray[np.intp]:
     """Sample rectangular Walsh levels from the top-left corner."""
 
@@ -592,7 +737,7 @@ def cil_sph2_multi(
     counts = cil_compute_nbr_samples_in_each_level(nbr_samples, density, bv, bh)
     row_edges = np.concatenate(([0], bv))
     col_edges = np.concatenate(([0], bh))
-    n_rows, n_cols = int(bv[-1]), int(bh[-1])
+    n_rows = int(bv[-1])
     generator = _rng(rng)
     samples = []
     for row_level in range(len(bv)):
@@ -600,7 +745,9 @@ def cil_sph2_multi(
         for column_level in range(len(bh)):
             cols = np.arange(col_edges[column_level], col_edges[column_level + 1])
             candidates = flatten_f(rows[:, None] + cols[None, :] * n_rows)
-            samples.append(_sample_candidates(candidates, int(counts[row_level, column_level]), generator))
+            samples.append(
+                _sample_candidates(candidates, int(counts[row_level, column_level]), generator)
+            )
     return np.sort(np.concatenate(samples))
 
 
@@ -615,13 +762,24 @@ def cil_sph2_DAS(n: int, nbr_samples: int, sparsity: ArrayLike, *, rng: RngLike 
     for k1 in range(levels):
         for k2 in range(levels):
             if k1 > 0 and k2 > 0:
-                density[k1, k2] = sum(local[l] * 2 ** (-abs(l - k1) - abs(l - k2)) for l in range(levels))
+                density[k1, k2] = sum(
+                    local[level] * 2 ** (-abs(level - k1) - abs(level - k2))
+                    for level in range(levels)
+                )
             elif k1 == 0 and k2 > 0:
-                density[k1, k2] = sum(4 * local[l] * 2 ** (-(l + 1) - abs(l - k2)) for l in range(levels))
+                density[k1, k2] = sum(
+                    4 * local[level] * 2 ** (-(level + 1) - abs(level - k2))
+                    for level in range(levels)
+                )
             elif k1 > 0 and k2 == 0:
-                density[k1, k2] = sum(4 * local[l] * 2 ** (-(l + 1) - abs(l - k1)) for l in range(levels))
+                density[k1, k2] = sum(
+                    4 * local[level] * 2 ** (-(level + 1) - abs(level - k1))
+                    for level in range(levels)
+                )
             else:
-                density[k1, k2] = sum(16 * local[l] * 2 ** (-2 * (l + 1)) for l in range(levels))
+                density[k1, k2] = sum(
+                    16 * local[level] * 2 ** (-2 * (level + 1)) for level in range(levels)
+                )
     indices = cil_sph2_multi(nbr_samples, density, bounds, bounds, rng=rng)
     return indices, "DAS"
 
@@ -704,7 +862,9 @@ def _sample_nested_square_levels(
     return np.sort(np.concatenate(samples))
 
 
-def cil_spf2_DIS(n: int, nbr_samples: int, sparsity: ArrayLike, vm: int = 4, *, rng: RngLike = None):
+def cil_spf2_DIS(
+    n: int, nbr_samples: int, sparsity: ArrayLike, vm: int = 4, *, rng: RngLike = None
+):
     """Fourier density-dependent-in-sparsity multilevel sampling."""
 
     local = np.asarray(sparsity, dtype=float).reshape(-1)
@@ -715,20 +875,29 @@ def cil_spf2_DIS(n: int, nbr_samples: int, sparsity: ArrayLike, vm: int = 4, *, 
     density = np.empty(len(local), dtype=float)
     for k in range(len(local)):
         density[k] = local[k]
-        density[k] += sum(2 ** (-2 * q * (k - l)) * local[l] for l in range(k))
-        density[k] += sum(2 ** (-2 * (vm + 1) * (l - k)) * local[l] for l in range(k + 1, len(local)))
-    return _sample_nested_square_levels(n, nbr_samples, density, len(local), centred=True, rng=rng), "DIS"
+        density[k] += sum(2 ** (-2 * q * (k - level)) * local[level] for level in range(k))
+        density[k] += sum(
+            2 ** (-2 * (vm + 1) * (level - k)) * local[level] for level in range(k + 1, len(local))
+        )
+    return _sample_nested_square_levels(
+        n, nbr_samples, density, len(local), centred=True, rng=rng
+    ), "DIS"
 
 
 def cil_sph2_DIS(n: int, nbr_samples: int, sparsity: ArrayLike, *, rng: RngLike = None):
     """Walsh density-dependent-in-sparsity multilevel sampling."""
 
     local = np.asarray(sparsity, dtype=float).reshape(-1)
-    density = np.asarray([
-        np.sum(local[: k + 1]) + sum(2 ** (-2 * (l - k)) * local[l] for l in range(k + 1, len(local)))
-        for k in range(len(local))
-    ])
-    return _sample_nested_square_levels(n, nbr_samples, density, len(local), centred=False, rng=rng), "DIS"
+    density = np.asarray(
+        [
+            np.sum(local[: k + 1])
+            + sum(2 ** (-2 * (level - k)) * local[level] for level in range(k + 1, len(local)))
+            for k in range(len(local))
+        ]
+    )
+    return _sample_nested_square_levels(
+        n, nbr_samples, density, len(local), centred=False, rng=rng
+    ), "DIS"
 
 
 def _sph1_rect(n: int, m: int, nbr_samples: int, j0: int, variant: int, rng: RngLike):
@@ -764,19 +933,33 @@ def _sph1_rect(n: int, m: int, nbr_samples: int, j0: int, variant: int, rng: Rng
     return np.concatenate(indices), np.concatenate(scales)
 
 
-def cil_sph1_rect1(n: int, m: int, nbr_samples: int, j0: int, *, rng: RngLike = None):
+def cil_sph1_rect1(
+    n: int, m: int, nbr_samples: int, j0: int, *, rng: RngLike = None
+) -> tuple[NDArray[np.intp], NDArray]:
+    """One-dimensional rectangular multilevel scheme, original variant 1."""
+
     return _sph1_rect(n, m, nbr_samples, j0, 1, rng)
 
 
-def cil_sph1_rect2(n: int, m: int, nbr_samples: int, j0: int, *, rng: RngLike = None):
+def cil_sph1_rect2(
+    n: int, m: int, nbr_samples: int, j0: int, *, rng: RngLike = None
+) -> tuple[NDArray[np.intp], NDArray]:
+    """One-dimensional rectangular multilevel scheme, original variant 2."""
+
     return _sph1_rect(n, m, nbr_samples, j0, 2, rng)
 
 
-def cil_sph1_rect3(n: int, m: int, nbr_samples: int, j0: int, *, rng: RngLike = None):
+def cil_sph1_rect3(
+    n: int, m: int, nbr_samples: int, j0: int, *, rng: RngLike = None
+) -> tuple[NDArray[np.intp], NDArray]:
+    """One-dimensional rectangular multilevel scheme, original variant 3."""
+
     return _sph1_rect(n, m, nbr_samples, j0, 3, rng)
 
 
-def cil_spf2_DAS_randy(n: int, nbr_samples: int, sparsity_values: ArrayLike, vm: int = 4, *, rng: RngLike = None):
+def cil_spf2_DAS_randy(
+    n: int, nbr_samples: int, sparsity_values: ArrayLike, vm: int = 4, *, rng: RngLike = None
+):
     """Randy Bergman's DAS variant using a cumulative sparsity table."""
 
     values = np.asarray(sparsity_values)
@@ -786,19 +969,36 @@ def cil_spf2_DAS_randy(n: int, nbr_samples: int, sparsity_values: ArrayLike, vm:
     return cil_spf2_DAS(n, nbr_samples, values[:, budget], vm, rng=rng)
 
 
-def cil_sph2_DAS_randy(n: int, nbr_samples: int, sparsity_values: ArrayLike, *, rng: RngLike = None):
+def cil_sph2_DAS_randy(
+    n: int, nbr_samples: int, sparsity_values: ArrayLike, *, rng: RngLike = None
+) -> tuple[NDArray[np.intp], str]:
+    """Walsh DAS sampling from a cumulative local-sparsity table."""
+
     values = np.asarray(sparsity_values)
     budget = min(max(nbr_samples - 1, 0), values.shape[1] - 1)
     return cil_sph2_DAS(n, nbr_samples, values[:, budget], rng=rng)
 
 
-def cil_spf2_DIS_randy(n: int, nbr_samples: int, sparsity_values: ArrayLike, vm: int = 4, *, rng: RngLike = None):
+def cil_spf2_DIS_randy(
+    n: int,
+    nbr_samples: int,
+    sparsity_values: ArrayLike,
+    vm: int = 4,
+    *,
+    rng: RngLike = None,
+) -> tuple[NDArray[np.intp], str]:
+    """Fourier DIS sampling from a cumulative local-sparsity table."""
+
     values = np.asarray(sparsity_values)
     budget = min(max(nbr_samples - 1, 0), values.shape[1] - 1)
     return cil_spf2_DIS(n, nbr_samples, values[:, budget], vm, rng=rng)
 
 
-def cil_sph2_DIS_randy(n: int, nbr_samples: int, sparsity_values: ArrayLike, *, rng: RngLike = None):
+def cil_sph2_DIS_randy(
+    n: int, nbr_samples: int, sparsity_values: ArrayLike, *, rng: RngLike = None
+) -> tuple[NDArray[np.intp], str]:
+    """Walsh DIS sampling from a cumulative local-sparsity table."""
+
     values = np.asarray(sparsity_values)
     budget = min(max(nbr_samples - 1, 0), values.shape[1] - 1)
     return cil_sph2_DIS(n, nbr_samples, values[:, budget], rng=rng)
